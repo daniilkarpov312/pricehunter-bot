@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+import aiosqlite
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Database:
+    """Small async SQLite repository. Every query is scoped by Telegram user id."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+
+    @asynccontextmanager
+    async def _connect(self):
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("PRAGMA foreign_keys = ON")
+            yield db
+
+    async def init(self) -> None:
+        async with self._connect() as db:
+            await db.execute("PRAGMA journal_mode = WAL")
+            await db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id INTEGER PRIMARY KEY,
+                    username TEXT,
+                    first_name TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS search_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                    query TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_search_history_user_created
+                    ON search_history(user_id, created_at DESC);
+                CREATE TABLE IF NOT EXISTS saved_products (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                    title TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    marketplace TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(user_id, url)
+                );
+                CREATE INDEX IF NOT EXISTS idx_saved_products_user
+                    ON saved_products(user_id, id DESC);
+                CREATE TABLE IF NOT EXISTS tracked_products (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                    saved_product_id INTEGER NOT NULL REFERENCES saved_products(id) ON DELETE CASCADE,
+                    target_price INTEGER,
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(user_id, saved_product_id)
+                );
+                """
+            )
+            await db.commit()
+
+    async def upsert_user(
+        self, user_id: int, username: str | None, first_name: str | None
+    ) -> None:
+        now = utc_now()
+        async with self._connect() as db:
+            await db.execute(
+                """INSERT INTO users(user_id, username, first_name, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     username=excluded.username,
+                     first_name=excluded.first_name,
+                     updated_at=excluded.updated_at""",
+                (user_id, username, first_name, now, now),
+            )
+            await db.commit()
+
+    async def add_search(self, user_id: int, query: str) -> None:
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO search_history(user_id, query, created_at) VALUES (?, ?, ?)",
+                (user_id, query.strip()[:500], utc_now()),
+            )
+            await db.commit()
+
+    async def get_search_history(self, user_id: int, limit: int = 10) -> list[tuple]:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """SELECT query, created_at FROM search_history
+                   WHERE user_id=? ORDER BY id DESC LIMIT ?""",
+                (user_id, max(1, min(limit, 50))),
+            )
+            return await cursor.fetchall()
+
+    async def add_saved_product(
+        self, user_id: int, title: str, url: str, marketplace: str
+    ) -> tuple[bool, int | None]:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """INSERT OR IGNORE INTO saved_products
+                   (user_id, title, url, marketplace, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (user_id, title[:200], url[:2000], marketplace, utc_now()),
+            )
+            await db.commit()
+            if cursor.rowcount == 0:
+                existing = await db.execute(
+                    "SELECT id FROM saved_products WHERE user_id=? AND url=?",
+                    (user_id, url[:2000]),
+                )
+                row = await existing.fetchone()
+                return False, int(row[0]) if row else None
+            return True, int(cursor.lastrowid)
+
+    async def get_saved_products(self, user_id: int, limit: int = 30) -> list[tuple]:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """SELECT id, title, url, marketplace FROM saved_products
+                   WHERE user_id=? ORDER BY id DESC LIMIT ?""",
+                (user_id, max(1, min(limit, 100))),
+            )
+            return await cursor.fetchall()
+
+    async def delete_saved_product(self, user_id: int, product_id: int) -> bool:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                "DELETE FROM saved_products WHERE user_id=? AND id=?",
+                (user_id, product_id),
+            )
+            await db.commit()
+            return cursor.rowcount > 0
+
+    async def count_saved_products(self, user_id: int) -> int:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                "SELECT COUNT(*) FROM saved_products WHERE user_id=?", (user_id,)
+            )
+            row = await cursor.fetchone()
+            return int(row[0]) if row else 0
+
+    async def create_tracking(
+        self, user_id: int, saved_product_id: int, target_price: int | None
+    ) -> bool:
+        async with self._connect() as db:
+            owned = await db.execute(
+                "SELECT 1 FROM saved_products WHERE id=? AND user_id=?",
+                (saved_product_id, user_id),
+            )
+            if not await owned.fetchone():
+                return False
+            await db.execute(
+                """INSERT INTO tracked_products
+                   (user_id, saved_product_id, target_price, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(user_id, saved_product_id) DO UPDATE SET
+                     target_price=excluded.target_price, is_active=1""",
+                (user_id, saved_product_id, target_price, utc_now()),
+            )
+            await db.commit()
+            return True
+
+    async def get_profile_stats(self, user_id: int) -> tuple[int, int, int]:
+        async with self._connect() as db:
+            saved = await db.execute(
+                "SELECT COUNT(*) FROM saved_products WHERE user_id=?", (user_id,)
+            )
+            tracked = await db.execute(
+                "SELECT COUNT(*) FROM tracked_products WHERE user_id=? AND is_active=1",
+                (user_id,),
+            )
+            searches = await db.execute(
+                "SELECT COUNT(*) FROM search_history WHERE user_id=?", (user_id,)
+            )
+            return (
+                int((await saved.fetchone())[0]),
+                int((await tracked.fetchone())[0]),
+                int((await searches.fetchone())[0]),
+            )
