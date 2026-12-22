@@ -142,6 +142,24 @@ class SearchResultsTests(unittest.TestCase):
         )
         self.assertIn("ни один разрешённый источник", result)
 
+    def test_free_mode_returns_all_three_marketplace_search_links(self):
+        result = format_search_report(
+            SearchReport(offers=[], configured_sources=[], failed_sources={}),
+            query="Sony WH-1000XM5",
+        )
+        self.assertIn("https://www.wildberries.ru/catalog/0/search.aspx?search=Sony+WH-1000XM5", result)
+        self.assertIn("https://www.ozon.ru/search/?text=Sony+WH-1000XM5", result)
+        self.assertIn("https://market.yandex.ru/search?text=Sony+WH-1000XM5", result)
+        self.assertIn("непроверенные или выдуманные суммы", result)
+
+    def test_marketplace_search_query_is_url_encoded(self):
+        result = format_search_report(
+            SearchReport(offers=[], configured_sources=[], failed_sources={}),
+            query="телефон & чехол",
+        )
+        self.assertIn("%26", result)
+        self.assertIn("%2B", result)
+
 
 if __name__ == "__main__":
     unittest.main()
