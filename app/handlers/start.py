@@ -1,5 +1,6 @@
 from aiogram import Router
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from app.database import Database
@@ -9,7 +10,8 @@ router = Router(name="start")
 
 
 @router.message(CommandStart())
-async def start_handler(message: Message, db: Database) -> None:
+async def start_handler(message: Message, db: Database, state: FSMContext) -> None:
+    await state.clear()
     if message.from_user:
         await db.upsert_user(
             message.from_user.id,
