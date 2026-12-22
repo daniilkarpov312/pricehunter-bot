@@ -124,7 +124,7 @@ async def export_data_handler(message: Message, db: Database) -> None:
     document = BufferedInputFile(payload, filename="pricehunter-data-export.json")
     await message.answer_document(
         document,
-        caption="Экспорт твоих данных PriceHunter. Файл содержит историю запросов и сохранённые ссылки.",
+        caption="Экспорт твоих данных PriceHunter: профиль, запросы, ссылки, настройки отслеживания и записи истории цен.",
     )
 
 
@@ -153,7 +153,7 @@ async def status_handler(message: Message) -> None:
     else:
         status_text = "Адаптеры маркетплейсов не подключены."
     await message.answer(
-        "<b>Состояние PriceHunter</b>\\n\\n"
+        "<b>Состояние PriceHunter</b>\n\n"
         "Бот и локальные функции могут работать независимо от источников цен.\n"
         f"{status_text}\n\n"
         "Актуальные цены, фото-поиск и автоматические уведомления не активны, "
