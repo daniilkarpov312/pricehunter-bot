@@ -2,7 +2,11 @@ import unittest
 
 from app.marketplaces.base import ProductOffer
 from app.services.offer_analysis import analyze_catalog_offers
-from app.services.search_results import format_minor_price, format_search_report
+from app.services.search_results import (
+    _safe_product_link,
+    format_minor_price,
+    format_search_report,
+)
 from app.services.search import SearchReport
 
 
@@ -59,6 +63,24 @@ class SearchResultsTests(unittest.TestCase):
             sorted(len(product.analyses[0].offers) for product in result.products),
             [1, 2],
         )
+
+    def test_product_links_are_restricted_to_the_matching_marketplace(self):
+        safe = ProductOffer(
+            marketplace="Ozon",
+            title="Phone",
+            price_minor=10000,
+            currency="RUB",
+            url="https://www.ozon.ru/product/phone-123",
+        )
+        unsafe = ProductOffer(
+            marketplace="Ozon",
+            title="Fake",
+            price_minor=10000,
+            currency="RUB",
+            url="https://ozon.ru.attacker.example/product/phone",
+        )
+        self.assertIn('href="https://www.ozon.ru/product/phone-123"', _safe_product_link(safe))
+        self.assertNotIn("<a ", _safe_product_link(unsafe))
 
     def test_price_format_uses_minor_units(self):
         self.assertEqual(format_minor_price(1234567, "RUB"), "12 345,67 ₽")
