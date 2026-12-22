@@ -6,11 +6,11 @@
 
 - Ozon Seller API предназначен для обмена данными между Ozon и магазином продавца; для него нужен API-ключ продавца.
 - Отдельный Ozon Statistics API описан как источник каталожных характеристик, цен, остатков, рейтингов и отзывов по более чем 90 млн товаров.
-- Ozon указывает, что независимым аналитическим сервисам коммерческий доступ нужно запрашивать отдельно: request-data@ozon.ru.
-- Следующий шаг: запросить условия, стоимость, доступные поля, лимиты, разрешение на потребительский price-comparison сервис и формат API. До получения ответа Ozon-адаптер не включать.
+- Ozon указывает, что независимым аналитическим сервисам коммерческий доступ нужно запрашивать отдельно: request-data@ozon.ru. В официальном анонсе Statistics API отдельно указано, что доступ платный.
+- Следующий шаг: запросить условия, стоимость, доступные поля, лимиты, разрешение на потребительский price-comparison сервис и формат API. До получения ответа Ozon-адаптер не включать. При нулевом бюджете нельзя считать этот источник гарантированно доступным.
 
 Официальные источники:
-- https://dev.ozon.ru/news/256-Novyi-API-dlia-polucheniia-dannykh-Statistics-API
+- https://dev.ozon.ru/news/256-Novyi-API-dlia-polucheniia-dannykh-Statistics-API\n- https://dev.ozon.ru/start/258-Ozon-zapustil-Statistics-API-dlia-polucheniia-dannykh-o-prodazhakh-na-marketpleise
 - https://docs.ozon.ru/api/seller/en/
 
 ## Wildberries
