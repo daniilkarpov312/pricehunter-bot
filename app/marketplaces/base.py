@@ -18,10 +18,17 @@ class ProductOffer:
     barcode: str | None = None
     seller: str | None = None
     fetched_at: datetime | None = None
+    shipping_minor: int | None = None
+    seller_rating: float | None = None
+    in_stock: bool | None = None
 
     def __post_init__(self) -> None:
         if self.price_minor <= 0:
             raise ValueError("Offer price must be greater than zero")
+        if self.shipping_minor is not None and self.shipping_minor < 0:
+            raise ValueError("Shipping price cannot be negative")
+        if self.seller_rating is not None and not 0 <= self.seller_rating <= 5:
+            raise ValueError("Seller rating must be between 0 and 5")
         currency = self.currency.upper()
         if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
             raise ValueError("Currency must be a three-letter code")
