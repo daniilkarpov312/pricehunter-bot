@@ -19,6 +19,11 @@ async def free_text_search(message: Message, db: Database) -> None:
     query = (message.text or "").strip()
     if not query or query.startswith("/") or not message.from_user:
         return
+    await db.upsert_user(
+        message.from_user.id,
+        message.from_user.username,
+        message.from_user.first_name,
+    )
     await db.add_search(message.from_user.id, query)
     await message.answer(
         "Запрос записан в историю. Автоматический поиск по каталогам пока не активирован: "
