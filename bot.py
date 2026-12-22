@@ -11,6 +11,8 @@ from aiogram.types import BotCommand
 
 from app.database import Database
 from app.handlers import cancel, misc, profile, saved, search, start
+from app.marketplaces.registry import registry
+from app.services.search import ProductSearchService
 from config import ensure_database_directory, load_settings
 
 
@@ -31,6 +33,7 @@ async def main() -> None:
     dp = Dispatcher(storage=MemoryStorage())
     dp["db"] = db
     dp["max_saved_products"] = settings.max_saved_products
+    dp["product_search_service"] = ProductSearchService(registry)
 
     dp.include_router(cancel.router)
     dp.include_router(start.router)
