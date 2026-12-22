@@ -10,7 +10,8 @@
 - Следующий шаг: запросить условия, стоимость, доступные поля, лимиты, разрешение на потребительский price-comparison сервис и формат API. До получения ответа Ozon-адаптер не включать. При нулевом бюджете нельзя считать этот источник гарантированно доступным.
 
 Официальные источники:
-- https://dev.ozon.ru/news/256-Novyi-API-dlia-polucheniia-dannykh-Statistics-API\n- https://dev.ozon.ru/start/258-Ozon-zapustil-Statistics-API-dlia-polucheniia-dannykh-o-prodazhakh-na-marketpleise
+- https://dev.ozon.ru/news/256-Novyi-API-dlia-polucheniia-dannykh-Statistics-API
+- https://dev.ozon.ru/start/258-Ozon-zapustil-Statistics-API-dlia-polucheniia-dannykh-o-prodazhakh-na-marketpleise
 - https://docs.ozon.ru/api/seller/en/
 
 ## Wildberries
