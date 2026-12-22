@@ -19,10 +19,16 @@ class SearchReport:
 
 class ProductSearchService:
     def __init__(self, registry: MarketplaceRegistry, timeout_seconds: float = 12.0) -> None:
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be greater than zero")
         self.registry = registry
         self.timeout_seconds = timeout_seconds
 
     async def search(self, query: str) -> SearchReport:
+        query = query.strip()
+        if not query:
+            return SearchReport(offers=[], configured_sources=[], failed_sources={})
+
         active = [
             adapter
             for name in self.registry.available_names()
@@ -49,8 +55,10 @@ class ProductSearchService:
             if error:
                 failures[name] = error
 
+        # Minor units are comparable only inside the same currency.
         offers.sort(
             key=lambda offer: (
+                offer.currency,
                 offer.price_minor,
                 offer.marketplace,
                 offer.title.casefold(),

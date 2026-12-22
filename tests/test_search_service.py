@@ -32,6 +32,17 @@ class SearchServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report.offers, [])
         self.assertEqual(report.configured_sources, [])
 
+    async def test_empty_query_does_not_call_providers(self):
+        registry = MarketplaceRegistry()
+        registry.register(FakeAdapter("test"))
+        report = await ProductSearchService(registry).search("   ")
+        self.assertEqual(report.offers, [])
+        self.assertEqual(report.configured_sources, [])
+
+    async def test_timeout_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            ProductSearchService(MarketplaceRegistry(), timeout_seconds=0)
+
     async def test_one_provider_failure_does_not_break_other(self):
         registry = MarketplaceRegistry()
         registry.register(FakeAdapter("broken", error=True))
@@ -52,6 +63,23 @@ class SearchServiceTests(unittest.IsolatedAsyncioTestCase):
         report = await ProductSearchService(registry).search("phone")
         self.assertEqual(len(report.offers), 1)
         self.assertIn("broken", report.failed_sources)
+
+    async def test_currencies_are_grouped_before_price_sorting(self):
+        registry = MarketplaceRegistry()
+        registry.register(
+            FakeAdapter(
+                "test",
+                offers=[
+                    ProductOffer("test", "Cheap rubles", 100, "RUB", "https://example.com/r"),
+                    ProductOffer("test", "Euro", 500, "EUR", "https://example.com/e"),
+                    ProductOffer("test", "Expensive rubles", 900, "RUB", "https://example.com/r2"),
+                ],
+            )
+        )
+        report = await ProductSearchService(registry).search("product")
+        self.assertEqual([offer.currency for offer in report.offers], ["EUR", "RUB", "RUB"])
+        ruble_offers = [offer for offer in report.offers if offer.currency == "RUB"]
+        self.assertEqual([offer.price_minor for offer in ruble_offers], [100, 900])
 
     async def test_offers_are_sorted_without_mixing_currencies(self):
         registry = MarketplaceRegistry()
