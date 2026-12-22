@@ -37,6 +37,28 @@ class ProductComparisonTests(unittest.TestCase):
             [],
         )
 
+    def test_prices_are_grouped_by_currency(self):
+        offers = [
+            ProductOffer(
+                "Ozon", "Headphones", 100, "RUB", "https://ozon.ru/item/1",
+                brand="Sony", model="XM5",
+            ),
+            ProductOffer(
+                "Yandex", "Headphones", 50, "EUR", "https://market.yandex.ru/product/2",
+                brand="Sony", model="XM5",
+            ),
+            ProductOffer(
+                "WB", "Headphones", 200, "RUB", "https://wildberries.ru/catalog/3",
+                brand="Sony", model="XM5",
+            ),
+        ]
+        matches = offers_for_same_product(
+            offers, ProductIdentity(brand="Sony", model="XM5")
+        )
+        self.assertEqual([offer.currency for offer in matches], ["EUR", "RUB", "RUB"])
+        rubles = [offer.price_minor for offer in matches if offer.currency == "RUB"]
+        self.assertEqual(rubles, [100, 200])
+
 
 if __name__ == "__main__":
     unittest.main()
