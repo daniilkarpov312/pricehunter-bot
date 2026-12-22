@@ -169,12 +169,9 @@ def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
             )
         )
 
-    products.sort(
-        key=lambda product: (
-            min(group.best_offer.price_minor for group in product.analyses),
-            product.title.casefold(),
-        )
-    )
+    # Product groups are different goods, so their prices are not comparable.
+    # Keep the display order deterministic without ranking across currencies.
+    products.sort(key=lambda product: product.title.casefold())
     return CatalogAnalysis(
         products=tuple(products),
         unverified_count=unverified_count,
