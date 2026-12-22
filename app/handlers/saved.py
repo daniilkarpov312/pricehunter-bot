@@ -1,5 +1,3 @@
-from html import escape
-
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -11,6 +9,44 @@ from app.keyboards import main_keyboard
 from app.services.url_parser import detect_marketplace, normalize_url
 
 router = Router(name="saved")
+TELEGRAM_SAFE_MESSAGE_LENGTH = 3500
+
+
+def _telegram_length(value: str) -> int:
+    """Count UTF-16 code units, as Telegram does for message length limits."""
+    return len(value.encode("utf-16-le")) // 2
+
+
+def format_saved_product_messages(
+    products: list[tuple], max_length: int = TELEGRAM_SAFE_MESSAGE_LENGTH
+) -> list[str]:
+    """Format saved links into plain-text messages below Telegram's size limit."""
+    if max_length < 256:
+        raise ValueError("max_length must be at least 256")
+
+    heading = "📌 Сохранённые товары"
+    continuation_heading = "📌 Сохранённые товары (продолжение)"
+    footer = "Удалить товар: /delete ID (например, /delete 3)."
+    messages: list[str] = []
+    current = heading
+
+    for product_id, title, url, marketplace in products:
+        entry = f"\n\n{product_id}. {title} · {marketplace}\n{url}"
+        if _telegram_length(current + entry) > max_length:
+            messages.append(current)
+            current = continuation_heading
+        if _telegram_length(current + entry) > max_length:
+            raise ValueError("A saved product entry exceeds the message size limit")
+        current += entry
+
+    footer_block = f"\n\n{footer}"
+    if _telegram_length(current + footer_block) > max_length:
+        messages.append(current)
+        current = footer
+    else:
+        current += footer_block
+    messages.append(current)
+    return messages
 
 
 @router.message(F.text == "📌 Мои товары")
@@ -24,17 +60,15 @@ async def show_saved(message: Message, db: Database) -> None:
             reply_markup=main_keyboard(),
         )
         return
-    lines = ["<b>Сохранённые товары</b>"]
-    for product_id, title, url, marketplace in products:
-        lines.append(
-            f"\n<b>{product_id}. {escape(title)}</b> · {escape(marketplace)}\n{escape(url)}"
+
+    chunks = format_saved_product_messages(products)
+    for index, chunk in enumerate(chunks):
+        await message.answer(
+            chunk,
+            parse_mode=None,
+            reply_markup=main_keyboard() if index == len(chunks) - 1 else None,
+            disable_web_page_preview=True,
         )
-    lines.append("\nУдалить товар: /delete ID (например, /delete 3).")
-    await message.answer(
-        "\n".join(lines),
-        reply_markup=main_keyboard(),
-        disable_web_page_preview=True,
-    )
 
 
 @router.message(Command("save"))
