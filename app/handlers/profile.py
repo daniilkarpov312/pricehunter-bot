@@ -1,13 +1,15 @@
 from html import escape
+import json
 
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import BufferedInputFile, Message
 
 from app.database import Database
 from app.handlers.states import DeleteAccountStates
 from app.keyboards import main_keyboard
+from app.marketplaces.registry import registry
 
 router = Router(name="profile")
 
@@ -107,3 +109,54 @@ async def history_handler(message: Message, db: Database) -> None:
     lines = ["<b>Последние запросы</b>"]
     lines.extend(f"• {escape(query)}" for query, _created_at in history)
     await message.answer("\n".join(lines), reply_markup=main_keyboard())
+
+
+@router.message(Command("export_data"))
+async def export_data_handler(message: Message, db: Database) -> None:
+    """Send the requesting user a JSON copy of their stored data."""
+    if not message.from_user:
+        return
+    data = await db.export_user_data(message.from_user.id)
+    if data is None:
+        await message.answer("Профиль не найден. Сначала отправь /start.")
+        return
+    payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    document = BufferedInputFile(payload, filename="pricehunter-data-export.json")
+    await message.answer_document(
+        document,
+        caption="Экспорт твоих данных PriceHunter: профиль, запросы, ссылки, настройки отслеживания и записи истории цен.",
+    )
+
+
+@router.message(Command("help"))
+async def help_handler(message: Message) -> None:
+    await message.answer(
+        "<b>Команды PriceHunter</b>\n\n"
+        "/start — открыть главное меню\n"
+        "/save — сохранить ссылку на товар\n"
+        "/delete ID — удалить сохранённую ссылку\n"
+        "/privacy — какие данные хранит бот\n"
+        "/export_data — получить копию своих данных\n"
+        "/delete_me — запросить удаление данных\n"
+        "/status — состояние подключённых источников\n"
+        "/cancel — отменить текущее действие",
+        reply_markup=main_keyboard(),
+    )
+
+
+@router.message(Command("status"))
+async def status_handler(message: Message) -> None:
+    sources = registry.available_names()
+    if sources:
+        source_text = "\n".join(f"• {escape(name)}" for name in sources)
+        status_text = f"Подключено адаптеров: {len(sources)}.\n{source_text}"
+    else:
+        status_text = "Адаптеры маркетплейсов не подключены."
+    await message.answer(
+        "<b>Состояние PriceHunter</b>\n\n"
+        "Бот и локальные функции могут работать независимо от источников цен.\n"
+        f"{status_text}\n\n"
+        "Актуальные цены, фото-поиск и автоматические уведомления не активны, "
+        "пока не настроены разрешённые источники данных.",
+        reply_markup=main_keyboard(),
+    )

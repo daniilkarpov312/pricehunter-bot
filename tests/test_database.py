@@ -71,6 +71,27 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await self.db.get_search_history(10)), 1)
         self.assertEqual(len(await self.db.get_search_history(20)), 0)
 
+    async def test_export_user_data_is_complete_and_user_scoped(self):
+        await self.db.upsert_user(10, "user10", "User 10")
+        await self.db.upsert_user(20, "user20", "User 20")
+        await self.db.add_search(10, "headphones")
+        await self.db.add_search(20, "private query")
+        _, product_id = await self.db.add_saved_product(
+            10, "Headphones", "https://ozon.ru/item/1", "Ozon"
+        )
+        await self.db.create_tracking(10, product_id, 90000)
+        await self.db.record_price(10, product_id, 100000, "RUB")
+
+        exported = await self.db.export_user_data(10)
+
+        self.assertEqual(exported["user"]["telegram_id"], 10)
+        self.assertEqual(exported["search_history"][0]["query"], "headphones")
+        self.assertEqual(exported["saved_products"][0]["title"], "Headphones")
+        self.assertEqual(exported["tracking"][0]["target_price_minor"], 90000)
+        self.assertEqual(exported["price_history"][0]["price_minor"], 100000)
+        self.assertNotIn("private query", str(exported))
+        self.assertIsNone(await self.db.export_user_data(999))
+
     async def test_delete_user_data_removes_all_related_records(self):
         await self.db.upsert_user(10, "user10", "User 10")
         await self.db.upsert_user(20, "user20", "User 20")
