@@ -22,7 +22,7 @@ class ProductOffer:
     def __post_init__(self) -> None:
         if self.price_minor <= 0:
             raise ValueError("Offer price must be greater than zero")
-        if len(self.currency) != 3 or not self.currency.isalpha():
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
             raise ValueError("Currency must be a three-letter code")
         if not self.url.startswith(("https://", "http://")):
             raise ValueError("Offer URL must be absolute")
