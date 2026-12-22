@@ -1,24 +1,16 @@
 from __future__ import annotations
 
 from app.marketplaces.base import ProductOffer
-from app.services.product_matching import ProductIdentity, same_product
+from app.services.offer_analysis import analyze_offers
+from app.services.product_matching import ProductIdentity
 
 
 def offers_for_same_product(
     offers: list[ProductOffer], identity: ProductIdentity
 ) -> list[ProductOffer]:
-    """Keep only offers with an exact barcode or exact brand+model identity."""
-    matches = [
+    """Return exact matches, grouped by currency and ranked by comparable price."""
+    return [
         offer
-        for offer in offers
-        if same_product(
-            ProductIdentity(
-                brand=offer.brand,
-                model=offer.model,
-                barcode=offer.barcode,
-                title=offer.title,
-            ),
-            identity,
-        )
+        for group in analyze_offers(offers, identity).groups
+        for offer in group.offers
     ]
-    return sorted(matches, key=lambda offer: (offer.currency, offer.price_minor))
