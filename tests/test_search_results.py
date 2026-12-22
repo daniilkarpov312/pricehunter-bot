@@ -158,7 +158,7 @@ class SearchResultsTests(unittest.TestCase):
             query="телефон & чехол",
         )
         self.assertIn("%26", result)
-        self.assertIn("%2B", result)
+        self.assertIn("+%26+", result)
 
 
 if __name__ == "__main__":
