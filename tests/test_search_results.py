@@ -82,6 +82,37 @@ class SearchResultsTests(unittest.TestCase):
         self.assertIn('href="https://www.ozon.ru/product/phone-123"', _safe_product_link(safe))
         self.assertNotIn("<a ", _safe_product_link(unsafe))
 
+    def test_total_price_is_displayed_when_delivery_is_known_for_all(self):
+        report = SearchReport(
+            offers=[
+                ProductOffer(
+                    marketplace="Ozon",
+                    title="Sony WH-1000XM5",
+                    price_minor=10000,
+                    currency="RUB",
+                    url="https://www.ozon.ru/product/headphones-1",
+                    brand="Sony",
+                    model="WH-1000XM5",
+                    shipping_minor=1000,
+                ),
+                ProductOffer(
+                    marketplace="Wildberries",
+                    title="Sony WH-1000XM5",
+                    price_minor=10500,
+                    currency="RUB",
+                    url="https://www.wildberries.ru/catalog/123/detail.aspx",
+                    brand="Sony",
+                    model="WH-1000XM5",
+                    shipping_minor=0,
+                ),
+            ],
+            configured_sources=["Ozon", "Wildberries"],
+            failed_sources={},
+        )
+        result = format_search_report(report)
+        self.assertIn("Лучшая полная стоимость у", result)
+        self.assertIn("105,00 ₽", result)
+
     def test_price_format_uses_minor_units(self):
         self.assertEqual(format_minor_price(1234567, "RUB"), "12 345,67 ₽")
         self.assertEqual(format_minor_price(5000, "USD"), "50,00 $")
