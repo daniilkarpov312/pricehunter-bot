@@ -21,6 +21,12 @@ class FakeAdapter:
 
 
 class SearchServiceTests(unittest.IsolatedAsyncioTestCase):
+    def test_offer_rejects_invalid_price_or_currency(self):
+        with self.assertRaises(ValueError):
+            ProductOffer("test", "Invalid", 0, "RUB", "https://example.com/p")
+        with self.assertRaises(ValueError):
+            ProductOffer("test", "Invalid", 100, "РУБ", "https://example.com/p")
+
     async def test_no_sources_returns_empty_report(self):
         report = await ProductSearchService(MarketplaceRegistry()).search("phone")
         self.assertEqual(report.offers, [])
