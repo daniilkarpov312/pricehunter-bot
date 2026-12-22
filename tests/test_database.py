@@ -71,6 +71,27 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await self.db.get_search_history(10)), 1)
         self.assertEqual(len(await self.db.get_search_history(20)), 0)
 
+    async def test_delete_user_data_removes_all_related_records(self):
+        await self.db.upsert_user(10, "user10", "User 10")
+        await self.db.upsert_user(20, "user20", "User 20")
+        await self.db.add_search(10, "headphones")
+        await self.db.add_search(20, "laptop")
+        _, product_id = await self.db.add_saved_product(
+            10, "Phone", "https://ozon.ru/item/1", "Ozon"
+        )
+        await self.db.create_tracking(10, product_id, 90000)
+        await self.db.record_price(10, product_id, 100000, "RUB")
+
+        self.assertTrue(await self.db.delete_user_data(10))
+        self.assertFalse(await self.db.delete_user_data(10))
+        self.assertEqual(await self.db.count_saved_products(10), 0)
+        self.assertEqual(await self.db.get_search_history(10), [])
+        self.assertEqual(await self.db.get_active_tracking(10), [])
+        self.assertIsNone(await self.db.get_latest_price(10, product_id))
+
+        self.assertEqual(await self.db.count_saved_products(20), 0)
+        self.assertEqual(len(await self.db.get_search_history(20)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

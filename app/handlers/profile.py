@@ -1,12 +1,69 @@
 from html import escape
 
 from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from app.database import Database
+from app.handlers.states import DeleteAccountStates
 from app.keyboards import main_keyboard
 
 router = Router(name="profile")
+
+
+@router.message(Command("delete_me"))
+async def ask_delete_account(message: Message, state: FSMContext) -> None:
+    await state.set_state(DeleteAccountStates.waiting_for_confirmation)
+    await message.answer(
+        "⚠️ <b>Удаление аккаунта PriceHunter</b>\n\n"
+        "Будут безвозвратно удалены профиль, история запросов, сохранённые ссылки, "
+        "отслеживания и история цен. Это действие нельзя отменить.\n\n"
+        "Чтобы подтвердить, отправь ровно: <code>УДАЛИТЬ МОИ ДАННЫЕ</code>. "
+        "Для отмены отправь /cancel."
+    )
+
+
+@router.message(DeleteAccountStates.waiting_for_confirmation)
+async def confirm_delete_account(
+    message: Message, state: FSMContext, db: Database
+) -> None:
+    if (message.text or "").strip() != "УДАЛИТЬ МОИ ДАННЫЕ":
+        await state.clear()
+        await message.answer(
+            "Удаление отменено. Данные аккаунта сохранены.",
+            reply_markup=main_keyboard(),
+        )
+        return
+    if not message.from_user:
+        await state.clear()
+        return
+    deleted = await db.delete_user_data(message.from_user.id)
+    await state.clear()
+    if deleted:
+        await message.answer(
+            "Твои данные PriceHunter удалены. Чтобы начать заново, отправь /start."
+        )
+    else:
+        await message.answer(
+            "Аккаунт уже не найден. Чтобы начать заново, отправь /start."
+        )
+
+
+@router.message(Command("privacy"))
+async def privacy_handler(message: Message) -> None:
+    await message.answer(
+        "<b>Данные и конфиденциальность PriceHunter</b>\n\n"
+        "Для работы бота сохраняются Telegram ID, имя пользователя и имя профиля, "
+        "история поисковых запросов и добавленные тобой ссылки на товары. "
+        "В будущем, после запуска мониторинга, здесь также могут храниться настройки "
+        "отслеживания и история цен.\n\n"
+        "Данные используются для работы функций бота и разделяются по Telegram ID. "
+        "Не отправляй боту пароли, платёжные данные или приватные ссылки.\n\n"
+        "Удалить профиль и связанные записи можно командой /delete_me. "
+        "Перед удалением бот попросит отдельное подтверждение.\n\n"
+        "Контакт для вопросов по данным: владелец бота."
+    )
 
 
 @router.message(F.text == "👤 Профиль")
