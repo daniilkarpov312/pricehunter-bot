@@ -1,0 +1,51 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.database import Database
+
+
+class DatabaseTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp_dir.name) / "test.sqlite3")
+        self.db = Database(self.db_path)
+        await self.db.init()
+
+    async def asyncTearDown(self):
+        self.temp_dir.cleanup()
+
+    async def test_user_scoped_saved_products(self):
+        await self.db.upsert_user(10, "user10", "User 10")
+        await self.db.upsert_user(20, "user20", "User 20")
+        await self.db.add_saved_product(10, "Phone", "https://ozon.ru/item/1", "Ozon")
+        self.assertEqual(await self.db.count_saved_products(10), 1)
+        self.assertEqual(await self.db.count_saved_products(20), 0)
+
+    async def test_duplicate_url_is_not_inserted_twice(self):
+        await self.db.upsert_user(10, None, None)
+        first = await self.db.add_saved_product(10, "Phone", "https://ozon.ru/item/1", "Ozon")
+        second = await self.db.add_saved_product(10, "Phone", "https://ozon.ru/item/1", "Ozon")
+        self.assertTrue(first[0])
+        self.assertFalse(second[0])
+        self.assertEqual(first[1], second[1])
+
+    async def test_delete_is_scoped_to_owner(self):
+        await self.db.upsert_user(10, None, None)
+        await self.db.upsert_user(20, None, None)
+        _, product_id = await self.db.add_saved_product(
+            10, "Phone", "https://ozon.ru/item/1", "Ozon"
+        )
+        self.assertFalse(await self.db.delete_saved_product(20, product_id))
+        self.assertTrue(await self.db.delete_saved_product(10, product_id))
+
+    async def test_search_history_is_scoped(self):
+        await self.db.upsert_user(10, None, None)
+        await self.db.upsert_user(20, None, None)
+        await self.db.add_search(10, "headphones")
+        self.assertEqual(len(await self.db.get_search_history(10)), 1)
+        self.assertEqual(len(await self.db.get_search_history(20)), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
