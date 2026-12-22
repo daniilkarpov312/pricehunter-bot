@@ -7,3 +7,7 @@ class SearchStates(StatesGroup):
 
 class SaveLinkStates(StatesGroup):
     waiting_for_link = State()
+
+
+class DeleteAccountStates(StatesGroup):
+    waiting_for_confirmation = State()
