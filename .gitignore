@@ -4,7 +4,12 @@ __pycache__/
 venv/
 .env
 *.db
+*.sqlite
 *.sqlite3
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 .idea/
 .vscode/
 .DS_Store
