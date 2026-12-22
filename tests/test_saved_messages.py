@@ -6,12 +6,19 @@ from app.handlers.saved import format_saved_product_messages
 class SavedProductMessageTests(unittest.TestCase):
     def test_long_lists_are_split_into_safe_messages(self):
         products = [
-            (index, f"Товар {index}", f"https://ozon.ru/product/{index}?a=1&b=2", "Ozon")
+            (
+                index,
+                f"Товар {index}",
+                f"https://ozon.ru/product/{index}?q=" + ("x" * 1700),
+                "Ozon",
+            )
             for index in range(1, 21)
         ]
         messages = format_saved_product_messages(products)
         self.assertGreater(len(messages), 1)
-        self.assertTrue(all(len(message.encode("utf-16-le")) // 2 <= 3500 for message in messages))
+        self.assertTrue(
+            all(len(message.encode("utf-16-le")) // 2 <= 3500 for message in messages)
+        )
         combined = "\n".join(messages)
         for index in range(1, 21):
             self.assertIn(f"{index}. Товар {index}", combined)
