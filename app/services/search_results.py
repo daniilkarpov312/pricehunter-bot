@@ -1,14 +1,33 @@
 from __future__ import annotations
 
 from html import escape
+from urllib.parse import urlparse
 
 from app.marketplaces.base import ProductOffer
 from app.services.offer_analysis import CatalogAnalysis, analyze_catalog_offers
 from app.services.search import SearchReport
+from app.services.url_parser import detect_marketplace, normalize_url
 
 CURRENCY_SYMBOLS = {"RUB": "₽", "USD": "$", "EUR": "€"}
+EXPECTED_MARKETPLACES = {
+    "wildberries": "Wildberries",
+    "wb": "Wildberries",
+    "ozon": "Ozon",
+    "yandex": "Яндекс Маркет",
+    "yandex market": "Яндекс Маркет",
+    "яндекс маркет": "Яндекс Маркет",
+}
 MAX_PRODUCTS_SHOWN = 3
 MAX_OFFERS_PER_PRODUCT = 3
+MAX_TITLE_LENGTH = 100
+MAX_SELLER_LENGTH = 60
+
+
+def _short(value: str, limit: int) -> str:
+    value = value.strip()
+    if len(value) <= limit:
+        return value
+    return value[: limit - 1].rstrip() + "…"
 
 
 def format_minor_price(amount: int, currency: str) -> str:
@@ -19,9 +38,22 @@ def format_minor_price(amount: int, currency: str) -> str:
     return f"{formatted_whole},{fraction:02d} {symbol}"
 
 
+def _safe_product_link(offer: ProductOffer) -> str:
+    normalized = normalize_url(offer.url)
+    if not normalized or not normalized.startswith("https://"):
+        return "Ссылка не прошла проверку домена."
+    detected = detect_marketplace(normalized)
+    expected = EXPECTED_MARKETPLACES.get(offer.marketplace.casefold())
+    if not detected or detected != expected:
+        return "Ссылка не прошла проверку домена."
+    if len(normalized) > 1000:
+        return "Ссылка слишком длинная для безопасного отображения."
+    return f'<a href="{escape(normalized, quote=True)}">Открыть товар</a>'
+
+
 def _offer_line(offer: ProductOffer, position: int) -> str:
     parts = [
-        f"{position}. <b>{escape(offer.marketplace)}</b> — "
+        f"{position}. <b>{escape(_short(offer.marketplace, 40))}</b> — "
         f"{format_minor_price(offer.price_minor, offer.currency)}"
     ]
     if offer.shipping_minor is not None:
@@ -29,13 +61,11 @@ def _offer_line(offer: ProductOffer, position: int) -> str:
             f"доставка {format_minor_price(offer.shipping_minor, offer.currency)}"
         )
     if offer.seller:
-        parts.append(f"продавец: {escape(offer.seller)}")
+        parts.append(f"продавец: {escape(_short(offer.seller, MAX_SELLER_LENGTH))}")
     if offer.seller_rating is not None:
         parts.append(f"рейтинг: {offer.seller_rating:.1f}/5")
-    if offer.in_stock is False:
-        parts.append("нет в наличии")
     details = " · ".join(parts[1:])
-    return f"{parts[0]}\n{details}\n<a href=\"{escape(offer.url, quote=True)}\">Открыть товар</a>"
+    return f"{parts[0]}\n{details}\n{_safe_product_link(offer)}"
 
 
 def _format_analysis(analysis: CatalogAnalysis) -> str:
@@ -50,7 +80,8 @@ def _format_analysis(analysis: CatalogAnalysis) -> str:
     for product_index, product in enumerate(
         analysis.products[:MAX_PRODUCTS_SHOWN], start=1
     ):
-        sections.append(f"\n<b>{product_index}. {escape(product.title)}</b>")
+        title = escape(_short(product.title, MAX_TITLE_LENGTH))
+        sections.append(f"\n<b>{product_index}. {title}</b>")
         for currency_group in product.analyses:
             basis = (
                 "цена товара + доставка"
@@ -60,7 +91,7 @@ def _format_analysis(analysis: CatalogAnalysis) -> str:
             sections.append(f"Валюта: {currency_group.currency}. Сравнение: {basis}.")
             sections.append(
                 "🏆 Лучшее предложение: "
-                f"<b>{escape(currency_group.best_offer.marketplace)}</b> — "
+                f"<b>{escape(_short(currency_group.best_offer.marketplace, 40))}</b> — "
                 f"<b>{format_minor_price(currency_group.best_offer.price_minor, currency_group.currency)}</b>"
             )
             if currency_group.best_offer.shipping_minor is not None:
