@@ -97,7 +97,7 @@ async def delete_link(message: Message, db: Database) -> None:
     )
 
 
-@router.message(SaveLinkStates.waiting_for_link)
+@router.message(SaveLinkStates.waiting_for_link, F.text & ~F.text.startswith("/"))
 async def receive_link(
     message: Message, state: FSMContext, db: Database, max_saved_products: int
 ) -> None:
