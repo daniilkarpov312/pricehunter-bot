@@ -166,6 +166,67 @@ class Database:
             await db.commit()
             return True
 
+    async def record_price(
+        self, user_id: int, saved_product_id: int, price_minor: int, currency: str
+    ) -> bool:
+        currency = currency.upper()
+        if price_minor <= 0 or len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+            raise ValueError("Price must be positive and currency must be a three-letter code")
+        async with self._connect() as db:
+            owned = await db.execute(
+                "SELECT 1 FROM saved_products WHERE id=? AND user_id=?",
+                (saved_product_id, user_id),
+            )
+            if not await owned.fetchone():
+                return False
+            await db.execute(
+                """INSERT INTO price_history
+                   (user_id, saved_product_id, price_minor, currency, observed_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (user_id, saved_product_id, price_minor, currency, utc_now()),
+            )
+            await db.commit()
+            return True
+
+    async def get_latest_price(
+        self, user_id: int, saved_product_id: int
+    ) -> tuple[int, str, str] | None:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """SELECT price_minor, currency, observed_at FROM price_history
+                   WHERE user_id=? AND saved_product_id=?
+                   ORDER BY id DESC LIMIT 1""",
+                (user_id, saved_product_id),
+            )
+            row = await cursor.fetchone()
+            return (int(row[0]), str(row[1]), str(row[2])) if row else None
+
+    async def get_price_history(
+        self, user_id: int, saved_product_id: int, limit: int = 30
+    ) -> list[tuple[int, str, str]]:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """SELECT price_minor, currency, observed_at FROM price_history
+                   WHERE user_id=? AND saved_product_id=?
+                   ORDER BY id DESC LIMIT ?""",
+                (user_id, saved_product_id, max(1, min(limit, 100))),
+            )
+            rows = await cursor.fetchall()
+            return [(int(row[0]), str(row[1]), str(row[2])) for row in rows]
+
+    async def get_active_tracking(self, user_id: int) -> list[tuple]:
+        async with self._connect() as db:
+            cursor = await db.execute(
+                """SELECT t.id, t.saved_product_id, p.title, p.url, p.marketplace,
+                          t.target_price
+                   FROM tracked_products AS t
+                   JOIN saved_products AS p ON p.id=t.saved_product_id
+                   WHERE t.user_id=? AND t.is_active=1
+                   ORDER BY t.id DESC""",
+                (user_id,),
+            )
+            return await cursor.fetchall()
+
     async def get_profile_stats(self, user_id: int) -> tuple[int, int, int]:
         async with self._connect() as db:
             saved = await db.execute(
