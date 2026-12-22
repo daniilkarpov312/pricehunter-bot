@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import aiosqlite
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class Database:
@@ -56,7 +56,7 @@ class Database:
                 CREATE TABLE IF NOT EXISTS tracked_products (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-                    saved_product_id INTEGER NOT NULL REFERENCES saved_products(id) ON DELETE CASCADE,
+                    saved_product_id INTEGER NOT NULL\n                        REFERENCES saved_products(id) ON DELETE CASCADE,
                     target_price INTEGER,
                     is_active INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL,
