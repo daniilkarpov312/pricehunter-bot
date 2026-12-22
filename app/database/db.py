@@ -62,6 +62,17 @@ class Database:
                     created_at TEXT NOT NULL,
                     UNIQUE(user_id, saved_product_id)
                 );
+                CREATE TABLE IF NOT EXISTS price_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                    saved_product_id INTEGER NOT NULL
+                        REFERENCES saved_products(id) ON DELETE CASCADE,
+                    price_minor INTEGER NOT NULL CHECK(price_minor > 0),
+                    currency TEXT NOT NULL CHECK(length(currency) = 3),
+                    observed_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_price_history_product_time
+                    ON price_history(user_id, saved_product_id, id DESC);
                 """
             )
             await db.commit()
@@ -170,7 +181,12 @@ class Database:
         self, user_id: int, saved_product_id: int, price_minor: int, currency: str
     ) -> bool:
         currency = currency.upper()
-        if price_minor <= 0 or len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+        if (
+            price_minor <= 0
+            or len(currency) != 3
+            or not currency.isascii()
+            or not currency.isalpha()
+        ):
             raise ValueError("Price must be positive and currency must be a three-letter code")
         async with self._connect() as db:
             owned = await db.execute(
