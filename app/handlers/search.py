@@ -25,6 +25,11 @@ async def receive_search(message: Message, state: FSMContext, db: Database) -> N
         await message.answer("Пришли название товара или ссылку текстом.")
         return
     if message.from_user:
+        await db.upsert_user(
+            message.from_user.id,
+            message.from_user.username,
+            message.from_user.first_name,
+        )
         await db.add_search(message.from_user.id, query)
     await state.clear()
 
