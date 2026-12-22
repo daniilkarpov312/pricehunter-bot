@@ -25,6 +25,19 @@ class OfferAnalysis:
         return sum(len(group.offers) for group in self.groups)
 
 
+@dataclass(frozen=True, slots=True)
+class CatalogProductGroup:
+    identity: ProductIdentity
+    title: str
+    analyses: tuple[OfferAnalysisGroup, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogAnalysis:
+    products: tuple[CatalogProductGroup, ...]
+    unverified_count: int
+
+
 def _identity(offer: ProductOffer) -> ProductIdentity:
     return ProductIdentity(
         brand=offer.brand,
@@ -32,6 +45,12 @@ def _identity(offer: ProductOffer) -> ProductIdentity:
         barcode=offer.barcode,
         title=offer.title,
     )
+
+
+def _has_exact_identity(identity: ProductIdentity) -> bool:
+    has_barcode = bool(identity.barcode and identity.barcode.isdigit())
+    has_model = bool(identity.brand and identity.model)
+    return has_barcode or has_model
 
 
 def _rank_key(offer: ProductOffer, *, include_shipping: bool) -> tuple:
@@ -98,4 +117,59 @@ def analyze_offers(
         groups=tuple(groups),
         matched_count=len(exact_matches),
         unavailable_count=unavailable_count,
+    )
+
+
+def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
+    """Cluster search results only when their exact product identity is known.
+
+    Offers with neither a numeric barcode nor a complete brand/model pair are
+    deliberately left ungrouped; a similar title is not proof of identity.
+    """
+    clusters: list[list[ProductOffer]] = []
+    identities: list[ProductIdentity] = []
+    unverified_count = 0
+
+    for offer in offers:
+        identity = _identity(offer)
+        if not _has_exact_identity(identity):
+            unverified_count += 1
+            continue
+
+        matching_index = next(
+            (
+                index
+                for index, known_identity in enumerate(identities)
+                if same_product(identity, known_identity)
+            ),
+            None,
+        )
+        if matching_index is None:
+            identities.append(identity)
+            clusters.append([offer])
+        else:
+            clusters[matching_index].append(offer)
+
+    products: list[CatalogProductGroup] = []
+    for identity, cluster in zip(identities, clusters, strict=True):
+        analysis = analyze_offers(cluster, identity)
+        if not analysis.groups:
+            continue
+        products.append(
+            CatalogProductGroup(
+                identity=identity,
+                title=cluster[0].title,
+                analyses=analysis.groups,
+            )
+        )
+
+    products.sort(
+        key=lambda product: (
+            min(group.best_offer.price_minor for group in product.analyses),
+            product.title.casefold(),
+        )
+    )
+    return CatalogAnalysis(
+        products=tuple(products),
+        unverified_count=unverified_count,
     )
