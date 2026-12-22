@@ -1,6 +1,6 @@
 import unittest
 
-from services.url_parser import detect_marketplace, looks_like_url
+from app.services.url_parser import detect_marketplace, looks_like_url, normalize_url
 
 
 class MarketplaceUrlParserTests(unittest.TestCase):
@@ -15,15 +15,19 @@ class MarketplaceUrlParserTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(detect_marketplace(url), expected)
 
-    def test_rejects_unrelated_or_malformed_urls(self):
-        self.assertIsNone(detect_marketplace("https://example.com/item"))
-        self.assertIsNone(detect_marketplace("not a url"))
+    def test_rejects_lookalike_hosts(self):
+        self.assertIsNone(detect_marketplace("https://wildberries.ru.example.com/item"))
+        self.assertIsNone(detect_marketplace("https://example-wildberries.ru/item"))
         self.assertIsNone(detect_marketplace("javascript://wildberries.ru"))
+
+    def test_normalizes_domain_without_scheme(self):
+        self.assertEqual(detect_marketplace("ozon.ru/product/1"), "Ozon")
 
     def test_url_validation(self):
         self.assertTrue(looks_like_url("https://ozon.ru/item"))
-        self.assertFalse(looks_like_url("ozon.ru/item"))
+        self.assertFalse(looks_like_url("not a url"))
         self.assertFalse(looks_like_url("https://"))
+        self.assertIsNone(normalize_url("https://user:pass@ozon.ru/item"))
 
 
 if __name__ == "__main__":
