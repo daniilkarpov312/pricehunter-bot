@@ -88,17 +88,25 @@ def _format_analysis(analysis: CatalogAnalysis) -> str:
                 else "цена товара; стоимость доставки известна не для всех"
             )
             sections.append(f"Валюта: {currency_group.currency}. Сравнение: {basis}.")
-            sections.append(
-                "🏆 Лучшее предложение: "
-                f"<b>{escape(_short(currency_group.best_offer.marketplace, 40))}</b> — "
-                f"<b>{format_minor_price(currency_group.best_offer.price_minor, currency_group.currency)}</b>"
-            )
-            if currency_group.best_offer.shipping_minor is not None:
-                sections.append(
-                    "Доставка: "
-                    f"{format_minor_price(currency_group.best_offer.shipping_minor, currency_group.currency)}"
+            best = currency_group.best_offer
+            best_name = escape(_short(best.marketplace, 40))
+            item_price = format_minor_price(best.price_minor, currency_group.currency)
+            if currency_group.comparison_basis == "total_price":
+                shipping = best.shipping_minor or 0
+                total_price = format_minor_price(
+                    best.price_minor + shipping, currency_group.currency
                 )
-            sections.append("Другие варианты:")
+                sections.append(
+                    f"🏆 Лучшая полная стоимость у <b>{best_name}</b>: "
+                    f"<b>{total_price}</b> (товар {item_price} + доставка "
+                    f"{format_minor_price(shipping, currency_group.currency)})."
+                )
+            else:
+                sections.append(
+                    f"🏆 Самая низкая цена товара у <b>{best_name}</b>: "
+                    f"<b>{item_price}</b>. Доставка сравнивается отдельно."
+                )
+            sections.append("Все предложения:")
             for position, offer in enumerate(
                 currency_group.offers[:MAX_OFFERS_PER_PRODUCT], start=1
             ):
