@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 import logging
 
@@ -7,17 +9,18 @@ from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
 
-from config import load_settings
-from database.db import Database
-from handlers import profile, saved, search, start
+from app.database import Database
+from app.handlers import cancel, misc, profile, saved, search, start
+from config import ensure_database_directory, load_settings
 
 
 async def main() -> None:
+    settings = load_settings()
     logging.basicConfig(
-        level=logging.INFO,
+        level=getattr(logging, settings.log_level, logging.INFO),
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
-    settings = load_settings()
+    ensure_database_directory(settings.database_path)
     db = Database(settings.database_path)
     await db.init()
 
@@ -27,19 +30,24 @@ async def main() -> None:
     )
     dp = Dispatcher(storage=MemoryStorage())
     dp["db"] = db
+    dp["max_saved_products"] = settings.max_saved_products
 
+    dp.include_router(cancel.router)
     dp.include_router(start.router)
     dp.include_router(search.router)
     dp.include_router(saved.router)
     dp.include_router(profile.router)
+    dp.include_router(misc.router)
 
     await bot.set_my_commands([
         BotCommand(command="start", description="Запустить бота"),
-        BotCommand(command="save", description="Сохранить ссылку на товар"),
+        BotCommand(command="save", description="Сохранить товар"),
+        BotCommand(command="delete", description="Удалить сохранённый товар"),
+        BotCommand(command="cancel", description="Отменить действие"),
     ])
 
     try:
-        await dp.start_polling(bot)
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         await bot.session.close()
 
