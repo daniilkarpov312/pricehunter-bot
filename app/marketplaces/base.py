@@ -15,8 +15,17 @@ class ProductOffer:
     product_id: str | None = None
     brand: str | None = None
     model: str | None = None
+    barcode: str | None = None
     seller: str | None = None
     fetched_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.price_minor <= 0:
+            raise ValueError("Offer price must be greater than zero")
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValueError("Currency must be a three-letter code")
+        if not self.url.startswith(("https://", "http://")):
+            raise ValueError("Offer URL must be absolute")
 
 
 class MarketplaceAdapter(ABC):
