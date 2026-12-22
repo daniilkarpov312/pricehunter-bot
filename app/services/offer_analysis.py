@@ -36,6 +36,7 @@ class CatalogProductGroup:
 class CatalogAnalysis:
     products: tuple[CatalogProductGroup, ...]
     unverified_count: int
+    unavailable_count: int
 
 
 def _identity(offer: ProductOffer) -> ProductIdentity:
@@ -157,8 +158,10 @@ def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
             clusters[matching_index].append(offer)
 
     products: list[CatalogProductGroup] = []
+    unavailable_count = 0
     for identity, cluster in zip(identities, clusters, strict=True):
         analysis = analyze_offers(cluster, identity)
+        unavailable_count += analysis.unavailable_count
         if not analysis.groups:
             continue
         products.append(
@@ -175,4 +178,5 @@ def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
     return CatalogAnalysis(
         products=tuple(products),
         unverified_count=unverified_count,
+        unavailable_count=unavailable_count,
     )
