@@ -125,6 +125,9 @@ def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
 
     Offers with neither a numeric barcode nor a complete brand/model pair are
     deliberately left ungrouped; a similar title is not proof of identity.
+    Every new offer must match every offer already in a cluster. This avoids
+    transitive grouping where a missing barcode could bridge two conflicting
+    known barcodes for otherwise identical model strings.
     """
     clusters: list[list[ProductOffer]] = []
     identities: list[ProductIdentity] = []
@@ -139,8 +142,11 @@ def analyze_catalog_offers(offers: list[ProductOffer]) -> CatalogAnalysis:
         matching_index = next(
             (
                 index
-                for index, known_identity in enumerate(identities)
-                if same_product(identity, known_identity)
+                for index, cluster in enumerate(clusters)
+                if all(
+                    same_product(identity, _identity(existing))
+                    for existing in cluster
+                )
             ),
             None,
         )
