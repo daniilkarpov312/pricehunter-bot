@@ -46,6 +46,20 @@ class SearchResultsTests(unittest.TestCase):
         self.assertEqual(result.products, ())
         self.assertEqual(result.unverified_count, 1)
 
+    def test_missing_barcode_cannot_bridge_two_conflicting_barcodes(self):
+        result = analyze_catalog_offers(
+            [
+                self.offer("Ozon", 100_000, barcode="1111111111111"),
+                self.offer("Wildberries", 90_000),
+                self.offer("Yandex Market", 80_000, barcode="2222222222222"),
+            ]
+        )
+        self.assertEqual(len(result.products), 2)
+        self.assertEqual(
+            sorted(len(product.analyses[0].offers) for product in result.products),
+            [1, 2],
+        )
+
     def test_price_format_uses_minor_units(self):
         self.assertEqual(format_minor_price(1234567, "RUB"), "12 345,67 ₽")
         self.assertEqual(format_minor_price(5000, "USD"), "50,00 $")
