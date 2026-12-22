@@ -27,6 +27,10 @@ class SearchServiceTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             ProductOffer("test", "Invalid", 100, "РУБ", "https://example.com/p")
 
+    def test_currency_code_is_normalized_to_uppercase(self):
+        offer = ProductOffer("test", "Phone", 1000, "rub", "https://example.com/p")
+        self.assertEqual(offer.currency, "RUB")
+
     async def test_no_sources_returns_empty_report(self):
         report = await ProductSearchService(MarketplaceRegistry()).search("phone")
         self.assertEqual(report.offers, [])
@@ -70,7 +74,7 @@ class SearchServiceTests(unittest.IsolatedAsyncioTestCase):
             FakeAdapter(
                 "test",
                 offers=[
-                    ProductOffer("test", "Cheap rubles", 100, "RUB", "https://example.com/r"),
+                    ProductOffer("test", "Cheap rubles", 100, "rub", "https://example.com/r"),
                     ProductOffer("test", "Euro", 500, "EUR", "https://example.com/e"),
                     ProductOffer("test", "Expensive rubles", 900, "RUB", "https://example.com/r2"),
                 ],
