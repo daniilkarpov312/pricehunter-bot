@@ -69,6 +69,11 @@ def _offer_line(offer: ProductOffer, position: int) -> str:
 
 def _format_analysis(analysis: CatalogAnalysis) -> str:
     if not analysis.products:
+        if analysis.unavailable_count:
+            return (
+                "Точные совпадения найдены, но все эти предложения отмечены "
+                "источниками как отсутствующие в наличии."
+            )
         return (
             "Нашёл предложения, но источники не передали достаточно точных "
             "идентификаторов товара (штрихкод или бренд и модель). "
@@ -119,6 +124,11 @@ def _format_analysis(analysis: CatalogAnalysis) -> str:
         sections.append(
             f"\nНе включено в сравнение предложений без точного идентификатора: "
             f"{analysis.unverified_count}."
+        )
+    if analysis.unavailable_count:
+        sections.append(
+            f"\nИсключено предложений, отмеченных как отсутствующие в наличии: "
+            f"{analysis.unavailable_count}."
         )
     return "\n".join(sections)
 
