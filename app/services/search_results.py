@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from html import escape
-from urllib.parse import urlparse
 
 from app.marketplaces.base import ProductOffer
 from app.services.offer_analysis import CatalogAnalysis, analyze_catalog_offers
