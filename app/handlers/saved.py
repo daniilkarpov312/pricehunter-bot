@@ -78,6 +78,11 @@ async def receive_link(
     if not message.from_user:
         await state.clear()
         return
+    await db.upsert_user(
+        message.from_user.id,
+        message.from_user.username,
+        message.from_user.first_name,
+    )
     if await db.count_saved_products(message.from_user.id) >= max_saved_products:
         await message.answer(f"Достигнут лимит сохранённых ссылок: {max_saved_products}.")
         await state.clear()
