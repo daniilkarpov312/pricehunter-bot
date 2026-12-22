@@ -244,6 +244,13 @@ class Database:
             )
             return await cursor.fetchall()
 
+    async def delete_user_data(self, user_id: int) -> bool:
+        """Permanently delete a user's profile and all related data."""
+        async with self._connect() as db:
+            cursor = await db.execute("DELETE FROM users WHERE user_id=?", (user_id,))
+            await db.commit()
+            return cursor.rowcount > 0
+
     async def get_profile_stats(self, user_id: int) -> tuple[int, int, int]:
         async with self._connect() as db:
             saved = await db.execute(
