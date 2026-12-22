@@ -1,0 +1,61 @@
+import unittest
+
+from app.marketplaces.base import ProductOffer
+from app.services.offer_analysis import analyze_catalog_offers
+from app.services.search_results import format_minor_price, format_search_report
+from app.services.search import SearchReport
+
+
+class SearchResultsTests(unittest.TestCase):
+    def offer(self, marketplace, price, model="WH-1000XM5", **kwargs):
+        return ProductOffer(
+            marketplace=marketplace,
+            title=f"Sony {model}",
+            price_minor=price,
+            currency="RUB",
+            url=f"https://{marketplace.lower()}.example/item/1",
+            brand="Sony",
+            model=model,
+            **kwargs,
+        )
+
+    def test_catalog_groups_exact_models_and_keeps_different_models_separate(self):
+        offers = [
+            self.offer("Ozon", 120_000),
+            self.offer("Wildberries", 110_000),
+            self.offer("Yandex Market", 90_000, model="WH-1000XM4"),
+        ]
+        result = analyze_catalog_offers(offers)
+        self.assertEqual(len(result.products), 2)
+        xm5 = next(item for item in result.products if "XM5" in item.title)
+        self.assertEqual(len(xm5.analyses[0].offers), 2)
+        self.assertEqual(xm5.analyses[0].best_offer.marketplace, "Wildberries")
+
+    def test_unidentified_title_is_not_mistaken_for_exact_match(self):
+        result = analyze_catalog_offers(
+            [
+                ProductOffer(
+                    marketplace="Ozon",
+                    title="Wireless headphones Sony black",
+                    price_minor=5000,
+                    currency="RUB",
+                    url="https://ozon.example/item/1",
+                )
+            ]
+        )
+        self.assertEqual(result.products, ())
+        self.assertEqual(result.unverified_count, 1)
+
+    def test_price_format_uses_minor_units(self):
+        self.assertEqual(format_minor_price(1234567, "RUB"), "12 345,67 ₽")
+        self.assertEqual(format_minor_price(5000, "USD"), "50,00 $")
+
+    def test_report_explains_missing_authorized_sources(self):
+        result = format_search_report(
+            SearchReport(offers=[], configured_sources=[], failed_sources={})
+        )
+        self.assertIn("ни один разрешённый источник", result)
+
+
+if __name__ == "__main__":
+    unittest.main()
