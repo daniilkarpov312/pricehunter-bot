@@ -18,7 +18,7 @@ async def ask_search(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(SearchStates.waiting_for_query)
+@router.message(SearchStates.waiting_for_query, F.text & ~F.text.startswith("/"))
 async def receive_search(message: Message, state: FSMContext, db: Database) -> None:
     query = (message.text or "").strip()
     if not query:
