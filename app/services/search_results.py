@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from urllib.parse import quote_plus
 
 from app.marketplaces.base import ProductOffer
 from app.services.offer_analysis import CatalogAnalysis, analyze_catalog_offers
@@ -16,6 +17,11 @@ EXPECTED_MARKETPLACES = {
     "yandex market": "Яндекс Маркет",
     "яндекс маркет": "Яндекс Маркет",
 }
+MARKETPLACE_SEARCH_URLS = (
+    ("Wildberries", "https://www.wildberries.ru/catalog/0/search.aspx?search="),
+    ("Ozon", "https://www.ozon.ru/search/?text="),
+    ("Яндекс Маркет", "https://market.yandex.ru/search?text="),
+)
 MAX_PRODUCTS_SHOWN = 3
 MAX_OFFERS_PER_PRODUCT = 3
 MAX_TITLE_LENGTH = 100
@@ -35,6 +41,15 @@ def format_minor_price(amount: int, currency: str) -> str:
     formatted_whole = f"{whole:,}".replace(",", " ")
     symbol = CURRENCY_SYMBOLS.get(currency, currency)
     return f"{formatted_whole},{fraction:02d} {symbol}"
+
+
+def _marketplace_search_links(query: str) -> str:
+    encoded_query = quote_plus(query)
+    return "\n".join(
+        f'<a href="{escape(base_url + encoded_query, quote=True)}">'
+        f"{escape(name)}</a>"
+        for name, base_url in MARKETPLACE_SEARCH_URLS
+    )
 
 
 def _safe_product_link(offer: ProductOffer) -> str:
@@ -133,8 +148,17 @@ def _format_analysis(analysis: CatalogAnalysis) -> str:
     return "\n".join(sections)
 
 
-def format_search_report(report: SearchReport) -> str:
+def format_search_report(report: SearchReport, query: str = "") -> str:
     if not report.configured_sources:
+        if query.strip():
+            return (
+                "Автоматическая проверка цен пока не подключена: сейчас нет "
+                "подтверждённого бесплатного источника данных.\n\n"
+                "Можешь открыть поиск товара на самих площадках:\n"
+                f"{_marketplace_search_links(query)}\n\n"
+                "Это прямые поисковые ссылки, а не полученные ботом цены. "
+                "Я не буду показывать непроверенные или выдуманные суммы."
+            )
         return (
             "Пока не подключён ни один разрешённый источник каталога. "
             "Поэтому реальные цены с маркетплейсов ещё не получены. "

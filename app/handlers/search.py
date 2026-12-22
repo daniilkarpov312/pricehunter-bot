@@ -50,7 +50,7 @@ async def process_search_query(
 
     report = await search_service.search(query)
     await message.answer(
-        format_search_report(report),
+        format_search_report(report, query=query),
         reply_markup=main_keyboard(),
         disable_web_page_preview=True,
     )
