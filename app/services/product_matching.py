@@ -14,8 +14,15 @@ class ProductIdentity:
 
 
 def normalize_text(value: str) -> str:
+    """Normalize descriptive text, where punctuation is usually insignificant."""
     value = unicodedata.normalize("NFKC", value).casefold()
     value = re.sub(r"[^\w]+", " ", value, flags=re.UNICODE)
+    return " ".join(value.split())
+
+
+def normalize_model(value: str) -> str:
+    """Normalize model identifiers conservatively; keep punctuation significant."""
+    value = unicodedata.normalize("NFKC", value).casefold()
     return " ".join(value.split())
 
 
@@ -24,8 +31,16 @@ def same_product(left: ProductIdentity, right: ProductIdentity) -> bool:
     if left.barcode and right.barcode:
         return left.barcode.isdigit() and left.barcode == right.barcode
     if left.brand and right.brand and left.model and right.model:
-        return (
-            normalize_text(left.brand) == normalize_text(right.brand)
-            and normalize_text(left.model) == normalize_text(right.model)
+        left_brand = normalize_text(left.brand)
+        right_brand = normalize_text(right.brand)
+        left_model = normalize_model(left.model)
+        right_model = normalize_model(right.model)
+        return bool(
+            left_brand
+            and right_brand
+            and left_model
+            and right_model
+            and left_brand == right_brand
+            and left_model == right_model
         )
     return False
