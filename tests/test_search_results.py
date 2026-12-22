@@ -113,6 +113,25 @@ class SearchResultsTests(unittest.TestCase):
         self.assertIn("Лучшая полная стоимость у", result)
         self.assertIn("105,00 ₽", result)
 
+    def test_out_of_stock_exact_match_is_reported_as_unavailable(self):
+        report = SearchReport(
+            offers=[
+                ProductOffer(
+                    marketplace="Ozon",
+                    title="Sony WH-1000XM5",
+                    price_minor=10000,
+                    currency="RUB",
+                    url="https://www.ozon.ru/product/headphones-1",
+                    brand="Sony",
+                    model="WH-1000XM5",
+                    in_stock=False,
+                )
+            ],
+            configured_sources=["Ozon"],
+            failed_sources={},
+        )
+        self.assertIn("все эти предложения отмечены", format_search_report(report))
+
     def test_price_format_uses_minor_units(self):
         self.assertEqual(format_minor_price(1234567, "RUB"), "12 345,67 ₽")
         self.assertEqual(format_minor_price(5000, "USD"), "50,00 $")
