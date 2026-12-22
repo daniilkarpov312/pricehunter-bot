@@ -244,6 +244,90 @@ class Database:
             )
             return await cursor.fetchall()
 
+    async def export_user_data(self, user_id: int) -> dict | None:
+        """Return a complete, user-scoped export of all stored personal data."""
+        async with self._connect() as db:
+            user_cursor = await db.execute(
+                """SELECT user_id, username, first_name, created_at, updated_at
+                   FROM users WHERE user_id=?""",
+                (user_id,),
+            )
+            user = await user_cursor.fetchone()
+            if user is None:
+                return None
+
+            searches_cursor = await db.execute(
+                """SELECT query, created_at FROM search_history
+                   WHERE user_id=? ORDER BY id""",
+                (user_id,),
+            )
+            saved_cursor = await db.execute(
+                """SELECT id, title, url, marketplace, created_at FROM saved_products
+                   WHERE user_id=? ORDER BY id""",
+                (user_id,),
+            )
+            tracking_cursor = await db.execute(
+                """SELECT id, saved_product_id, target_price, is_active, created_at
+                   FROM tracked_products WHERE user_id=? ORDER BY id""",
+                (user_id,),
+            )
+            prices_cursor = await db.execute(
+                """SELECT h.saved_product_id, p.title, h.price_minor, h.currency,
+                          h.observed_at
+                   FROM price_history AS h
+                   JOIN saved_products AS p ON p.id=h.saved_product_id
+                   WHERE h.user_id=? ORDER BY h.id""",
+                (user_id,),
+            )
+            searches = await searches_cursor.fetchall()
+            saved = await saved_cursor.fetchall()
+            tracking = await tracking_cursor.fetchall()
+            prices = await prices_cursor.fetchall()
+
+        return {
+            "exported_at": utc_now(),
+            "user": {
+                "telegram_id": user[0],
+                "username": user[1],
+                "first_name": user[2],
+                "created_at": user[3],
+                "updated_at": user[4],
+            },
+            "search_history": [
+                {"query": row[0], "created_at": row[1]} for row in searches
+            ],
+            "saved_products": [
+                {
+                    "id": row[0],
+                    "title": row[1],
+                    "url": row[2],
+                    "marketplace": row[3],
+                    "created_at": row[4],
+                }
+                for row in saved
+            ],
+            "tracking": [
+                {
+                    "id": row[0],
+                    "saved_product_id": row[1],
+                    "target_price_minor": row[2],
+                    "is_active": bool(row[3]),
+                    "created_at": row[4],
+                }
+                for row in tracking
+            ],
+            "price_history": [
+                {
+                    "saved_product_id": row[0],
+                    "product_title": row[1],
+                    "price_minor": row[2],
+                    "currency": row[3],
+                    "observed_at": row[4],
+                }
+                for row in prices
+            ],
+        }
+
     async def delete_user_data(self, user_id: int) -> bool:
         """Permanently delete a user's profile and all related data."""
         async with self._connect() as db:
