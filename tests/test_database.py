@@ -39,6 +39,31 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.db.delete_saved_product(20, product_id))
         self.assertTrue(await self.db.delete_saved_product(10, product_id))
 
+    async def test_price_history_and_tracking_are_user_scoped(self):
+        await self.db.upsert_user(10, None, None)
+        await self.db.upsert_user(20, None, None)
+        _, product_id = await self.db.add_saved_product(
+            10, "Phone", "https://ozon.ru/item/1", "Ozon"
+        )
+        self.assertTrue(await self.db.create_tracking(10, product_id, 90000))
+        self.assertFalse(await self.db.create_tracking(20, product_id, 90000))
+        self.assertTrue(await self.db.record_price(10, product_id, 100000, "rub"))
+        self.assertTrue(await self.db.record_price(10, product_id, 85000, "RUB"))
+        self.assertFalse(await self.db.record_price(20, product_id, 80000, "RUB"))
+        latest = await self.db.get_latest_price(10, product_id)
+        self.assertEqual(latest[0:2], (85000, "RUB"))
+        self.assertEqual(len(await self.db.get_price_history(10, product_id)), 2)
+        self.assertEqual(len(await self.db.get_active_tracking(10)), 1)
+
+    async def test_delete_saved_product_cascades_price_history(self):
+        await self.db.upsert_user(10, None, None)
+        _, product_id = await self.db.add_saved_product(
+            10, "Phone", "https://ozon.ru/item/1", "Ozon"
+        )
+        await self.db.record_price(10, product_id, 100000, "RUB")
+        self.assertTrue(await self.db.delete_saved_product(10, product_id))
+        self.assertIsNone(await self.db.get_latest_price(10, product_id))
+
     async def test_search_history_is_scoped(self):
         await self.db.upsert_user(10, None, None)
         await self.db.upsert_user(20, None, None)
