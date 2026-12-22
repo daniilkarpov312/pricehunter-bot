@@ -148,14 +148,14 @@ async def help_handler(message: Message) -> None:
 async def status_handler(message: Message) -> None:
     sources = registry.available_names()
     if sources:
-        source_text = "\\n".join(f"• {escape(name)}" for name in sources)
-        status_text = f"Подключённые адаптеры: максимум {len(sources)}.\\n{source_text}"
+        source_text = "\n".join(f"• {escape(name)}" for name in sources)
+        status_text = f"Подключено адаптеров: {len(sources)}.\n{source_text}"
     else:
         status_text = "Адаптеры маркетплейсов не подключены."
     await message.answer(
         "<b>Состояние PriceHunter</b>\\n\\n"
-        "Бот и локальные функции могут работать независимо от источников цен.\\n"
-        f"{status_text}\\n\\n"
+        "Бот и локальные функции могут работать независимо от источников цен.\n"
+        f"{status_text}\n\n"
         "Актуальные цены, фото-поиск и автоматические уведомления не активны, "
         "пока не настроены разрешённые источники данных.",
         reply_markup=main_keyboard(),
